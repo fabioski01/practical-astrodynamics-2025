@@ -10,8 +10,8 @@ from matplotlib.ticker import ScalarFormatter
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, project_root)
 
-from a2.base import orbiter, TimeConversion, CoordinateConversion
-from a3.base3 import propagator
+from base2 import orbiter, TimeConversion, CoordinateConversion
+from base3 import propagator
 
 '''
 Assignment A4
@@ -41,7 +41,7 @@ For J2,2 and all non-zonal coefficients, longitude matters as much as latitude. 
 '''
 
 # Read TLEs
-tle_file = "a4/tle.txt"  # Replace with the path to TLE file
+tle_file = "tle.txt"  # Replace with the path to TLE file
 print('A4: creating satellite')
 satellite = orbiter.read_tle_from_file(tle_file)
 
@@ -564,7 +564,7 @@ if __name__ == "__main__":
     plt.ylabel('J2 acceleration magnitude [m/s^2]')
     plt.title('Magnitude of J2 Acceleration Along the Orbit')
     plt.legend()
-    plt.savefig("a4/plots/j2_acceleration.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/j2_acceleration.png", dpi=300, bbox_inches='tight')
     plt.close()
 
     # Plot the effect of J2 in the orbit (residuals)
@@ -606,7 +606,7 @@ if __name__ == "__main__":
 
     plt.title("Orbit Residuals: Euler (Undisturbed) - J2 Disturbed")
     plt.tight_layout()
-    plt.savefig("a4/plots/j2_residuals_Euler.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/j2_residuals_Euler.png", dpi=300, bbox_inches='tight')
 
     #######################################################################################
     ######################################## SRP ##########################################
@@ -680,7 +680,7 @@ if __name__ == "__main__":
 
     plt.title("SRP Orbit Residuals (SRP-disturbed - Euler)")
     plt.tight_layout()
-    plt.savefig("a4/plots/SRP_OrbitResiduals_Euler.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/SRP_OrbitResiduals_Euler.png", dpi=300, bbox_inches='tight')
     plt.close()
 
     ############################################
@@ -704,7 +704,7 @@ if __name__ == "__main__":
     plt.title("SRP Acceleration Magnitude Over Time")
     plt.legend()
     plt.tight_layout()
-    plt.savefig("a4/plots/SRP_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/SRP_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
     plt.close()
 
     #######################################################################################
@@ -772,7 +772,7 @@ if __name__ == "__main__":
 
     plt.title("Drag Orbit Residuals (Drag-disturbed - Baseline)")
     plt.tight_layout()
-    plt.savefig("a4/plots/AEX_Drag_OrbitResiduals.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/AEX_Drag_OrbitResiduals.png", dpi=300, bbox_inches='tight')
     plt.close()
 
     #############################################
@@ -798,7 +798,7 @@ if __name__ == "__main__":
     plt.title("Drag Acceleration Magnitude Over Time")
     plt.legend()
     plt.tight_layout()
-    plt.savefig("a4/plots/AEX_Drag_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/AEX_Drag_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
     plt.close()
 
     # Another one with position:
@@ -836,7 +836,7 @@ if __name__ == "__main__":
     fig.tight_layout()
 
     # Save the plot
-    plt.savefig("a4/plots/AEX_Drag_Additional.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/AEX_Drag_Additional.png", dpi=300, bbox_inches='tight')
 
     #######################################################################################
     ######################################## TBP ##########################################
@@ -908,7 +908,7 @@ if __name__ == "__main__":
 
     plt.title("TBP Orbit Residuals (TBP-disturbed - Baseline)")
     plt.tight_layout()
-    plt.savefig("a4/plots/AEX_TBP_OrbitResiduals.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/AEX_TBP_OrbitResiduals.png", dpi=300, bbox_inches='tight')
     plt.close()
 
     ############################################
@@ -929,5 +929,5 @@ if __name__ == "__main__":
     plt.title("TBP Acceleration Magnitude Over Time")
     plt.legend()
     plt.tight_layout()
-    plt.savefig("a4/plots/AEX_TBP_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
+    plt.savefig("plots/4/AEX_TBP_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
     plt.close()
