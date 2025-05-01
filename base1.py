@@ -165,7 +165,7 @@ ax2.legend()
 ax2.grid()
 # Adjust layout
 plt.tight_layout()
-plt.savefig('plots/states')
+plt.savefig('plots/1/states')
 
 #####################################
 ### COMPUTING ANSWERS ###############
