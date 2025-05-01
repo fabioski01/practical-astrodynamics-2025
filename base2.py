@@ -9,6 +9,8 @@ import matplotlib.cm as cm
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
+from pyproj import Transformer
+
 
 '''
 Practical A2 code
@@ -385,45 +387,6 @@ class CoordinateConversion:
 
         return positions, velocities
 
-    # @staticmethod
-    # def cartesian_to_geographic(positions, times):
-    #     """
-    #     Convert Cartesian positions to geographic latitude, longitude, and radial distance.
-        
-    #     Args:
-    #         positions (np.ndarray): Nx3 array of Cartesian positions (x, y, z) in km.
-    #         times (np.ndarray): 1D array of time values in seconds.
-
-    #     Returns:
-    #         list: A list of tuples (time, latitude, longitude, radial_distance).
-    #     """
-    #     # Constants
-    #     EARTH_ROTATION_RATE = 15.04107  # degrees per hour (mean sidereal rate)
-    #     SECONDS_PER_HOUR = 3600.0
-    #     # Precompute Earth's rotation in degrees per second
-    #     earth_rotation_rate_sec = EARTH_ROTATION_RATE / SECONDS_PER_HOUR
-
-    #     results = []
-
-    #     for i, position in enumerate(positions):
-    #         x, y, z = position
-
-    #         # Radial distance
-    #         r = np.sqrt(x**2 + y**2 + z**2)
-
-    #         # Latitude  
-    #         latitude = np.degrees(np.arcsin(z / r))
-
-    #         # Longitude (adjust for Earth's rotation)
-    #         longitude = np.degrees(np.arctan2(y, x))
-    #         rotated_longitude = longitude + earth_rotation_rate_sec * times[i]
-    #         rotated_longitude = (rotated_longitude + 360) % 360  # Normalize to [0, 360)
-
-    #         # Store results as a tuple
-    #         results.append((times[i], latitude, rotated_longitude, r))
-
-    #     return results
-
     @staticmethod
     def cartesian_to_geographic_mod(positions, times, reference_time=None):
         """
@@ -444,9 +407,6 @@ class CoordinateConversion:
         GMST_CONSTANT = 18.697375  # Approximate GMST constant at J2000.0
         EARTH_OMEGA = 24.065709824279  # Rotation rate in degrees per day
         
-        # Precompute Earth's rotation in degrees per second
-        earth_rotation_rate_sec = EARTH_ROTATION_RATE / SECONDS_PER_HOUR
-        
         # Default reference time as current time if not provided
         if reference_time is None:
             reference_time = datetime.utcnow()
@@ -464,7 +424,7 @@ class CoordinateConversion:
         results = []
 
         for i, position in enumerate(positions):
-            x, y, z = position
+            x, y, z = position*1000
 
             # Radial distance
             r = np.sqrt(x**2 + y**2 + z**2)
@@ -475,6 +435,8 @@ class CoordinateConversion:
             # Longitude (adjust for Earth's rotation)
             longitude = np.degrees(np.arctan2(y, x))
 
+            # longitude, latitude, altitude = transformer.transform(x, y, z)
+
             # Calculate GMST (Greenwich Mean Sidereal Time) in hours
             time_in_seconds = times[i]
             gmst = calculate_gmst(time_in_seconds)
@@ -483,7 +445,7 @@ class CoordinateConversion:
             era = gmst * 15.0
 
             # Adjust longitude with ERA for Earth's rotation
-            rotated_longitude = longitude + era
+            rotated_longitude = longitude - era
             rotated_longitude = (rotated_longitude + 360) % 360  # Normalize to [0, 360)
 
             # Store results as a tuple (time, latitude, longitude, radial_distance)
@@ -493,7 +455,7 @@ class CoordinateConversion:
 
 if __name__ == "__main__":
     # Read TLEs
-    tle_file = "a2/tle.txt"  # Replace with the path to TLE file
+    tle_file = "tle.txt"  # Replace with the path to TLE file
     satellite = orbiter.read_tle_from_file(tle_file)
 
     # datetime.datetime.now(datetime.UTC)
@@ -537,7 +499,7 @@ if __name__ == "__main__":
     ax2.grid()
     # Adjust layout
     plt.tight_layout()
-    plt.savefig('a2/plots/cartesian_original.png')
+    plt.savefig('plots/2/cartesian_original.png')
 
     ### KEPLERIAN
     # Extract orbital parameters
@@ -598,7 +560,7 @@ if __name__ == "__main__":
     # Adjust layout
     fig.suptitle('Osculating Keplerian Elements over Time', fontsize=16)
     plt.tight_layout(rect=[0, 0, 1, 0.95])
-    plt.savefig('a2/plots/kepl_elements.png')
+    plt.savefig('plots/2/kepl_elements.png')
 
     ### RESIDUALS
     # Create figure and subplots
@@ -624,7 +586,7 @@ if __name__ == "__main__":
     ax2.grid()
     # Adjust layout
     plt.tight_layout()
-    plt.savefig('a2/plots/cartesian_residuals.png')
+    plt.savefig('plots/2/cartesian_residuals.png')
 
     # Create the 3x2 grid of subplots
     fig, axes = plt.subplots(3, 2, figsize=(12, 10), sharex=True)
@@ -664,7 +626,7 @@ if __name__ == "__main__":
     # Adjust layout
     fig.suptitle('Residual of cartesian states over time', fontsize=16)
     plt.tight_layout(rect=[0, 0, 1, 0.95])
-    plt.savefig('a2/plots/cartesian_residuals_subfigures.png')
+    plt.savefig('plots/2/cartesian_residuals_subfigures.png')
 
     mean_motion = satellite.no_kozai  # Radians per minute
     # Orbital period in seconds
@@ -729,7 +691,7 @@ if __name__ == "__main__":
     # Adjust layout
     fig.suptitle('Residual of cartesian states over time with sinusoidal overlay', fontsize=16)
     plt.tight_layout(rect=[0, 0, 1, 0.95])
-    plt.savefig('a2/plots/cartesian_residuals_sinusoidal.png')
+    plt.savefig('plots/2/cartesian_residuals_sinusoidal.png')
 
     # Compute differences
     delta_positions = positions_back - positions
@@ -786,78 +748,11 @@ if __name__ == "__main__":
 
     # Save and show plot
     plt.tight_layout()
-    plt.savefig("a2/plots/cartesian_residuals_table.png")
+    plt.savefig("plots/2/cartesian_residuals_table.png")
 
     #####################################
     ### ASSIGNMENT EXCELLENCE ###########
     #####################################
-
-    # # Convert to geographic coordinates
-    # geographic_orbit = CoordinateConversion.cartesian_to_geographic(positions, times_seconds)
-
-    # # Extract data
-    # times = [entry[0] for entry in geographic_orbit]
-    # latitudes = [entry[1] for entry in geographic_orbit]
-    # longitudes = [entry[2] for entry in geographic_orbit]
-    # radial_distances = [entry[3] for entry in geographic_orbit]
-
-    # # Normalize longitude to [-180, 180] for better ground track visualization
-    # normalized_longitudes = [(lon + 180) % 360 - 180 for lon in longitudes]
-
-    # # Plotting
-    # fig, axs = plt.subplots(2, 1, figsize=(10, 10))
-
-    # # Plotting
-    # fig, ax = plt.subplots(figsize=(10, 6))
-
-    # # Radial Distance vs. Time
-    # ax.plot(times, radial_distances, marker='o', markersize=0.5, linewidth=1, color='green', label="Radial Distance")
-    # ax.set_title("Radial Distance Over Time")
-    # ax.set_xlabel("Time (s)")
-    # ax.set_ylabel("Radial Distance (km)")
-    # ax.grid(True)
-    # ax.legend()
-
-    # # Save the plot
-    # plt.tight_layout()
-    # plt.savefig('a2/plots/corotating_radial.png')
-
-    # # Normalize time for color gradient (0 to 1)
-    # norm_times = (np.array(times) - min(times)) / (max(times) - min(times))
-    # colors = cm.plasma(norm_times)  # Use a colormap (e.g., 'plasma', 'viridis', etc.)
-
-    # # Plot with Earth map background
-    # fig, ax = plt.subplots(figsize=(12, 6), subplot_kw={"projection": ccrs.PlateCarree()})
-
-    # # Add Earth map features
-    # ax.stock_img()  # Add a simple Earth map
-    # ax.coastlines()  # Add coastlines
-    # ax.gridlines(draw_labels=True, color="gray", alpha=0.5, linestyle="--")
-
-    # # Plot ground track
-    # for i in range(len(latitudes) - 1):
-    #     ax.plot(
-    #         normalized_longitudes[i:i + 2],
-    #         latitudes[i:i + 2],
-    #         color=colors[i],
-    #         linewidth=0,  # Set line width to 0
-    #         marker="o",
-    #         markersize=2,
-    #         transform=ccrs.PlateCarree(),  # Transform coordinates to map projection
-    #     )
-
-    # # Add color bar to show time progression
-    # sm = cm.ScalarMappable(cmap="plasma", norm=plt.Normalize(vmin=min(times), vmax=max(times)))
-    # sm.set_array([])  # Necessary for ScalarMappable to work properly
-    # cbar = plt.colorbar(sm, ax=ax, orientation="horizontal", label="Time (s)")
-
-    # # Labels and Title
-    # ax.set_title("Ground Track with time legend")
-    # plt.savefig('a2/plots/corotating_gradient_with_map.png')
-
-
-    ###################à
-    # MOD
 
     # Convert to geographic coordinates
     geographic_orbit_MOD = CoordinateConversion.cartesian_to_geographic_mod(positions, times_seconds)
@@ -866,7 +761,9 @@ if __name__ == "__main__":
     times = [entry[0] for entry in geographic_orbit_MOD]
     latitudes = [entry[1] for entry in geographic_orbit_MOD]
     longitudes = [entry[2] for entry in geographic_orbit_MOD]
-    radial_distances = [entry[3] for entry in geographic_orbit_MOD]
+    # altitudes = [entry[3] for entry in geographic_orbit_MOD] # in m
+    radial_distances = [entry[3] for entry in geographic_orbit_MOD] # in m
+    # radial_distances = [entry[4] for entry in geographic_orbit_MOD] # in m
 
     # Normalize longitude to [-180, 180] for better ground track visualization
     normalized_longitudes = [(lon + 180) % 360 - 180 for lon in longitudes]
@@ -887,7 +784,7 @@ if __name__ == "__main__":
 
     # Save the plot
     plt.tight_layout()
-    plt.savefig('a2/plots/corotating_radial_mod.png')
+    plt.savefig('plots/2/corotating_radial_mod.png')
 
     # Normalize time for color gradient (0 to 1)
     norm_times = (np.array(times) - min(times)) / (max(times) - min(times))
@@ -920,4 +817,4 @@ if __name__ == "__main__":
 
     # Labels and Title
     ax.set_title("Ground Track with time legend")
-    plt.savefig('a2/plots/corotating_gradient_with_map_mod.png')
+    plt.savefig('plots/2/corotating_gradient_with_map_mod.png')
