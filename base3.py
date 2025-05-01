@@ -10,7 +10,7 @@ from matplotlib.ticker import ScalarFormatter
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, project_root)
 
-from a2.base import orbiter, TimeConversion
+from base2 import orbiter, TimeConversion
 
 '''
 Assignment A3
@@ -21,7 +21,7 @@ You will be asked to compute the global position difference (GPD) and cumulative
 '''
 
 # Read TLEs
-tle_file = "a3/tle.txt"  # Replace with the path to TLE file
+tle_file = "tle.txt"  # Replace with the path to TLE file
 print('A3: creating satellite')
 satellite = orbiter.read_tle_from_file(tle_file)
 
@@ -305,7 +305,7 @@ if __name__ == "__main__":
     plt.gca().yaxis.set_major_formatter(ScalarFormatter(useOffset=False))
     plt.ticklabel_format(style='plain', axis='y')
     plt.tight_layout()
-    plt.savefig("a3/plots/GPD.png", bbox_inches="tight")
+    plt.savefig("plots/3/GPD.png", bbox_inches="tight")
     plt.close()
 
     print('end of GPD plots')
@@ -344,7 +344,7 @@ if __name__ == "__main__":
     plt.gca().yaxis.set_major_formatter(ScalarFormatter(useOffset=False))
     plt.ticklabel_format(style='plain', axis='y')
     plt.tight_layout()
-    plt.savefig("a3/plots/euler_position_magnitude.png", bbox_inches="tight")
+    plt.savefig("plots/3/euler_position_magnitude.png", bbox_inches="tight")
     plt.close()
 
     print('finished plotting euler integrated position magnitude')
@@ -368,7 +368,7 @@ if __name__ == "__main__":
     plt.grid(True)
     plt.legend()
     plt.tight_layout()
-    plt.savefig("a3/plots/CGPD.png", bbox_inches="tight")
+    plt.savefig("plots/3/CGPD.png", bbox_inches="tight")
     plt.close()
 
     print('finished plotting CGPD')

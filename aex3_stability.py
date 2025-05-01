@@ -11,7 +11,7 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, project_root)
 
 print('loading a2.base orbiter')
-from a2.base import orbiter, TimeConversion, CoordinateConversion
+from base2 import orbiter, TimeConversion, CoordinateConversion
 print('loaded a2.base orbiter')
 print('loading a3 stuff')
 from base3 import propagator, satellite, start_time_datetime, end_time_datetime
@@ -31,7 +31,7 @@ def run_delta_sweep(
     step, 
     stop_time, 
     max_deltas,
-    output_prefix="a3/plots"
+    output_prefix="plots/3"
 ):
     """
     Runs a sweep of different delta values for each state component, computes CGPD,
@@ -276,7 +276,7 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True)
     plt.tight_layout()
-    plt.savefig("a3/plots/AEX_stability_GPD_delta_orbits.png", bbox_inches="tight")
+    plt.savefig("plots/3/AEX_stability_GPD_delta_orbits.png", bbox_inches="tight")
     plt.close()
     # print('AEX Stability A3: FINISHED')
 
@@ -300,7 +300,7 @@ if __name__ == "__main__":
         step=step,
         stop_time=stop_time,
         max_deltas=max_deltas,
-        output_prefix="a3/plots"
+        output_prefix="plots/3"
     )
     print("Finished running delta sweep.")
 
@@ -387,7 +387,7 @@ if __name__ == "__main__":
     ax.legend(lines_combined, labels_combined, loc="best")
 
     plt.tight_layout()
-    plt.savefig("a3/plots/AEX_stability_GPD_plus_nominal_xyz_radius_2yaxes.png", bbox_inches="tight")
+    plt.savefig("plots/3/AEX_stability_GPD_plus_nominal_xyz_radius_2yaxes.png", bbox_inches="tight")
     plt.close()
 
     print("AEX Stability A3: FINISHED (GPD + nominal X, Y, Z, Radius)")    
@@ -473,7 +473,7 @@ if __name__ == "__main__":
     ax2.legend(lines1 + lines2, labels1 + labels2, loc="best")
 
     plt.tight_layout()
-    plt.savefig("a3/plots/AEX_all_GPD_plus_nominal_kepler.png", bbox_inches="tight")
+    plt.savefig("plots/3/AEX_all_GPD_plus_nominal_kepler.png", bbox_inches="tight")
     plt.close()
 
     print("Plotted ALL GPD lines + nominal orbit Keplerian elements on the same figure.")
