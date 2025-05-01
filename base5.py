@@ -10,8 +10,8 @@ import time
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, project_root)
 
-from a2.base import orbiter
-from a4.base4 import disturbances
+from base2 import orbiter
+from base4 import disturbances
 
 '''
 Assignment A5
@@ -45,7 +45,7 @@ You will have to compare three orbits: SGP4, integrated and optimized orbits. Ma
 '''
 
 # Read TLEs
-tle_file = "a5/tle.txt"  # Replace with the path to TLE file
+tle_file = "tle.txt"  # Replace with the path to TLE file
 print('A5: creating satellite')
 satellite = orbiter.read_tle_from_file(tle_file)
 
@@ -208,7 +208,7 @@ class OrbitOptimizer:
         plt.title(f'Effect of Time Step on CPU Time and Iteration Time using {integrator_name} integrator.\nLR: {learning_rate}, #iter: {max_iterations}, Gr tol: {grad_tolerance}, CGPD tol: {CGPD_tolerance} m')
         # plt.title('Effect of Time Step on CPU Time and Iteration Time')
         plt.tight_layout()
-        title = (f'a5/plots/aex/AEX_step_vs_cpu_time_{integrator_name}_{max_iterations}_{learning_rate}.png')
+        title = (f'plots/5/AEX_step_vs_cpu_time_{integrator_name}_{max_iterations}_{learning_rate}.png')
         plt.savefig(title)
         print(f"aex5: Saved plot as {title}")
         plt.close()
@@ -223,7 +223,7 @@ class OrbitOptimizer:
         # plt.title('Effect of Time Step on CGPD')
         plt.title(f'Effect of Time Step on CGPD using {integrator_name} integrator.\nLR: {learning_rate}, #iter: {max_iterations}, Gr tol: {grad_tolerance}, CGPD tol: {CGPD_tolerance} m')
         plt.grid()
-        title = (f'a5/plots/aex/AEX_step_vs_cgpd_{integrator_name}_{max_iterations}_{learning_rate}.png')
+        title = (f'plots/5/AEX_step_vs_cgpd_{integrator_name}_{max_iterations}_{learning_rate}.png')
         plt.savefig(title)
         print(f"aex5: Saved plot as {title}")
         plt.close()
@@ -237,7 +237,7 @@ class OrbitOptimizer:
         # plt.title('CPU Time vs. Optimized CGPD')
         plt.title(f'CPU Time vs. Optimized CGPD using {integrator_name} integrator.\nLR: {learning_rate}, #iter: {max_iterations}, Gr tol: {grad_tolerance}, CGPD tol: {CGPD_tolerance} m')
         plt.grid()
-        title = (f'a5/plots/aex/AEX_cpu_time_vs_cgpd_{integrator_name}_{max_iterations}_{learning_rate}.png')
+        title = (f'plots/5/AEX_cpu_time_vs_cgpd_{integrator_name}_{max_iterations}_{learning_rate}.png')
         plt.savefig(title)
         print(f"aex5: Saved plot as {title}")
         plt.close()
@@ -375,7 +375,7 @@ class OrbitOptimizer:
         plt.ylabel('CGPD (m)')
         plt.title(f'Int: {integrator_name}, TS: {step_size}s, LR: {learning_rate}, #iter: {max_iterations}, Gr tol:{grad_tolerance}, CGPD tol: {CGPD_tolerance} m')
         plt.grid(True)
-        title = (f'a5/plots/convergence_plot_{integrator_name}_{max_iterations}_{learning_rate}.png')
+        title = (f'plots/5/convergence_plot_{integrator_name}_{max_iterations}_{learning_rate}.png')
         plt.savefig(title)
         print(f"base5: Saved convergence plot as {title}")
         plt.close()
@@ -446,7 +446,7 @@ class OrbitOptimizer:
 
         plt.tight_layout(rect=[0, 0, 1, 0.96])  # Adjust layout to make room for the title
         fig.suptitle(f'Int: {integrator_name}, TS: {step_size}s, LR: {learning_rate}, #iter: {max_iterations}, Gr tol: {grad_tolerance}, CGPD tol: {CGPD_tolerance} m')
-        title = (f'a5/plots/coordinate_plot_{integrator_name}_{max_iterations}_{learning_rate}.png')
+        title = (f'plots/5/coordinate_plot_{integrator_name}_{max_iterations}_{learning_rate}.png')
         plt.savefig(title)
         print(f"Base5: Saved coordinate plot as {title}")
         plt.close()
@@ -528,7 +528,7 @@ class OrbitOptimizer:
 
         plt.tight_layout(rect=[0, 0, 1, 0.96])  # Adjust layout to make room for the title
         fig.suptitle(f'Int: {integrator_name}, TS: {step_size}s, LR: {learning_rate}, #iter: {max_iterations}, Gr tol: {grad_tolerance}, CGPD tol: {CGPD_tolerance} m')
-        title = (f'a5/plots/magnitude_plot_{integrator_name}_{max_iterations}_{learning_rate}.png')
+        title = (f'plots/5/magnitude_plot_{integrator_name}_{max_iterations}_{learning_rate}.png')
         plt.savefig(title)
         print(f"Base5: Saved magnitude plot as {title}")
         plt.close()
