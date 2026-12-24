@@ -6,19 +6,14 @@ import time
 import matplotlib.pyplot as plt
 from matplotlib.ticker import ScalarFormatter
 
-# Add the parent directory of 'a2' and 'a3' to sys.path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, project_root)
-
 from base2 import orbiter, TimeConversion
 
-'''
-Assignment A3
-Objectives: This assignment intends to challenge you to implement numerical integration yourself.
-Use of libraries: You must not use any ODE library, numerical integration routine, or any other implementation of an integrator that is not authored by you.
-Reporting differences:
-You will be asked to compute the global position difference (GPD) and cumulative global position difference (CGPD). Please use the L2 norm to compute the GPD and the RMS over time of these quantities to compute the CGPD.
-'''
+"""
+Part 3: numerical integration of the orbit (semi-implicit Euler and RK4), compared with SGP4.
+
+GPD  = global position difference: distance between two orbits at each time.
+CGPD = cumulative GPD: root mean square of the GPD over time.
+"""
 
 # Read TLEs
 tle_file = "tle.txt"  # Replace with the path to TLE file
@@ -30,33 +25,21 @@ start_time_datetime = datetime(2024, 12, 10, 12, 00, 00, 00, tzinfo=timezone.utc
 end_time_datetime = datetime(2024, 12, 13, 8, 00, tzinfo=timezone.utc) # my input
 step = 10  # Time step input (seconds)
 
-class propagator:
-    def __init__(self, mass=5.972e24, gravitational_constant=6.67430e-11):
-        """
-        Initializes the propagator with the mass of the gravitational body.
-        
-        Args:
-            mass (float): Mass of the gravitational body (in kg). Default is Earth's mass.
-            gravitational_constant (float): Gravitational constant (in m^3 kg^-1 s^-2). Default is the standard value.
-        """
-        self.mass = mass
-        self.G = gravitational_constant
+MU_EARTH = 3.986004418e14  # Gravitational parameter of the Earth (m^3/s^2)
 
+class propagator:
     @staticmethod
-    def gravitational_acceleration(position, mass=5.972e24):
+    def gravitational_acceleration(position, mu=MU_EARTH):
         """
         Compute the 3D gravitational acceleration due to a point mass.
         
         Args:
             position (np.ndarray): A 3-element array or list [x, y, z] representing the position vector (in meters).
-            mass (float): The mass of the gravitational body (in kilograms). Defaults to the mass of the Earth.
+            mu (float): Gravitational parameter of the body (in m^3/s^2). Defaults to the Earth.
         
         Returns:
             np.ndarray: A 3-element array representing the gravitational acceleration vector (in m/s^2).
         """
-        # Gravitational constant (m^3 kg^-1 s^-2)
-        G = 6.67430e-11
-        
         # Compute the norm of the position vector
         r = np.linalg.norm(position)
         
@@ -64,13 +47,14 @@ class propagator:
             raise ValueError("Position vector cannot be the zero vector.")
         
         # Gravitational acceleration vector
-        acceleration = -G * mass / r**3 * np.array(position)
+        acceleration = -mu / r**3 * np.array(position)
         
         return acceleration
 
+    @staticmethod
     def euler_integrator(initial_state, time_step, stop_time, acceleration_function):
         """
-        Integrates the spacecraft's state using the Euler method and also measures the total computation time.
+        Integrates the spacecraft's state using the semi-implicit Euler method (velocity first, then position) and also measures the total computation time.
         
         Args:
             initial_state (list): Initial state vector [x, y, z, vx, vy, vz] in meters and m/s.
@@ -99,7 +83,8 @@ class propagator:
         velocities = [state[3:]]  # Include initial velocity
 
         # Perform Euler integration until stop_time is reached
-        while current_time < stop_time:
+        num_steps = int(np.ceil(stop_time / time_step - 1e-6))
+        for i in range(1, num_steps + 1):
             # Compute gravitational acceleration (a function you define)
             acceleration = acceleration_function(state[:3])  # Assuming first 3 are position
             
@@ -111,13 +96,13 @@ class propagator:
                         state[1] + state[4] * time_step,
                         state[2] + state[5] * time_step]
             
+            # Increment time
+            current_time = i * time_step
+
             # Store the current state (time, position, velocity)
             times.append(current_time)
             positions.append(state[:3])  # Position: x, y, z
             velocities.append(state[3:])  # Velocity: vx, vy, vz
-            
-            # Increment time
-            current_time += time_step
 
         # Convert lists to numpy arrays for easier manipulation later
         times = np.array(times)
@@ -138,7 +123,7 @@ class propagator:
         return positions, velocities, times, total_cpu_time, avg_time_per_step
     
     @staticmethod
-    def runge_kutta_integrator(self, initial_state, time_step, stop_time, acceleration_function):
+    def runge_kutta_integrator(initial_state, time_step, stop_time, acceleration_function):
         """
         Integrates the spacecraft's state using the 4th-order Runge-Kutta method.
 
@@ -165,7 +150,8 @@ class propagator:
         velocities = [state[3:]]
 
         # Integration loop
-        while current_time < stop_time:
+        num_steps = int(np.ceil(stop_time / time_step - 1e-6))
+        for i in range(1, num_steps + 1):
             # Compute Runge-Kutta coefficients
             k1 = propagator.compute_derivatives(state, acceleration_function)
             k2 = propagator.compute_derivatives(state + 0.5 * time_step * k1, acceleration_function)
@@ -176,7 +162,7 @@ class propagator:
             state = state + (time_step / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
 
             # Store the new state
-            current_time += time_step
+            current_time = i * time_step
             times.append(current_time)
             positions.append(state[:3])
             velocities.append(state[3:])
@@ -189,7 +175,7 @@ class propagator:
         return positions, velocities, times
 
     @staticmethod
-    def compute_derivatives(self, state, acceleration_function):
+    def compute_derivatives(state, acceleration_function):
         """
         Computes the derivatives (velocity and acceleration) for the state vector.
 

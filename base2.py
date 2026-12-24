@@ -7,23 +7,15 @@ from sgp4.conveniences import sat_epoch_datetime
 from math import trunc
 import matplotlib.cm as cm
 import cartopy.crs as ccrs
-import cartopy.feature as cfeature
-
-from pyproj import Transformer
 
 
-'''
-Practical A2 code
-Student number 5943183. Selected digits 183. Chosen active satellite not part of constellation:
-- International Designator:	2024-167B 
-- NORAD Catalog Number: 61183
-- Name: GSAT0226 (GALILEO 31)
-- Source: ESA
-- Launch Date: 2024-09-17
-- Launch Site: AFETR
-- Decay Date:
--Ops Status: + (operational)
-'''
+
+"""
+Part 2: convert between Cartesian and Keplerian states, and plot the ground track.
+
+Satellite: GSAT0226 (Galileo 31), NORAD 61183, international designator 2024-167B,
+launched on 2024-09-17. The orbital elements are in tle.txt.
+"""
 
 class orbiter:
     def __init__(self, tle_file):
@@ -99,22 +91,25 @@ class orbiter:
         end_jd, end_fr = TimeConversion.datetime_to_sgp4time(end_time)
         print(f"A2: sgp4 propagation done")    
 
-        # Generate time steps in Julian date format
-        jd_range = np.arange(start_jd + start_fr, end_jd + end_fr, step / 86400.0)  # Convert seconds to days
+        # Generate the time steps in seconds and only then convert to days. Stepping directly in
+        # Julian dates (~2.5 million days) lets rounding errors build up when the step is small
+        duration = ((end_jd - start_jd) + (end_fr - start_fr)) * 86400.0
+        num_steps = int(np.floor(duration / step + 1e-6))
+        day_fractions = start_fr + np.arange(num_steps + 1) * step / 86400.0
 
         # Propagate the orbit
         positions = []
         velocities = []
         times = []
 
-        for jd in jd_range:
-            e, r, v = satellite.sgp4(jd, 0)  # SGP4 propagation
+        for fr in day_fractions:
+            e, r, v = satellite.sgp4(start_jd, fr)  # SGP4 propagation
             if e == 0:  # Check for successful computation
                 positions.append(r)
                 velocities.append(v)
-                times.append(jd)
+                times.append(start_jd + fr)
             else:
-                print(f"Propagation error at JD {jd}: Error code {e}")
+                print(f"Propagation error at JD {start_jd + fr}: Error code {e}")
 
         # Convert results to arrays for further analysis
         positions = np.array(positions)  # Shape: (N, 3) for x, y, z
@@ -183,7 +178,7 @@ class TimeConversion:
         JD = JD0 + F - 0.5 (5)
         MJD = JD - 2400000.5
         '''
-        Y, M, D, F = datetime.year, datetime.month, datetime.day, datetime.hour/24
+        Y, M, D, F = datetime.year, datetime.month, datetime.day, (datetime.hour + datetime.minute/60 + datetime.second/3600)/24
         C = trunc((M - 14)/12)
         JD0 = D - 32075 + trunc(1461 * (Y + 4800 + C)/4)
         JD0 += trunc(367 * (M - 2 - C * 12)/12)
@@ -402,22 +397,21 @@ class CoordinateConversion:
             list: A list of tuples (time, latitude, longitude, radial_distance).
         """
         # Constants
-        EARTH_ROTATION_RATE = 15.04107  # degrees per hour (mean sidereal rate)
-        SECONDS_PER_HOUR = 3600.0
-        GMST_CONSTANT = 18.697375  # Approximate GMST constant at J2000.0
-        EARTH_OMEGA = 24.065709824279  # Rotation rate in degrees per day
+        GMST_CONSTANT = 18.697374558  # GMST at J2000.0, in hours
+        EARTH_OMEGA = 24.06570982441908  # Rotation of the Earth, in sidereal hours per day
         
         # Default reference time as current time if not provided
         if reference_time is None:
-            reference_time = datetime.utcnow()
+            reference_time = datetime.now(timezone.utc)
+        jd_reference = sum(TimeConversion.datetime_to_sgp4time(reference_time))
 
         # GMST computation for each time step based on the alternative formula
         def calculate_gmst(time_in_seconds):
             # Calculate Julian Date (JD)
-            jd = 2451545.0 + (time_in_seconds / 86400.0)  # Convert from seconds to Julian days
+            jd = jd_reference + (time_in_seconds / 86400.0)  # Convert from seconds to Julian days
             D_UT = jd - 2451545.0  # Number of days since J2000.0
 
-            # GMST in hours at 0h UT
+            # GMST in hours
             gmst_hours = (GMST_CONSTANT + EARTH_OMEGA * D_UT) % 24.0  # Normalize to [0, 24)
             return gmst_hours
 
@@ -567,8 +561,8 @@ if __name__ == "__main__":
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
     # Plot position components on the first subplot
     ax1.plot(times_seconds, positions[:, 0]-positions_back[:, 0], label="deltaX", color='r')
-    ax1.plot(times_seconds, positions[:, 1]-positions_back[:, 1], label="deltaXY", color='g')
-    ax1.plot(times_seconds, positions[:, 2]-positions_back[:, 2], label="deltaXZ", color='b')
+    ax1.plot(times_seconds, positions[:, 1]-positions_back[:, 1], label="deltaY", color='g')
+    ax1.plot(times_seconds, positions[:, 2]-positions_back[:, 2], label="deltaZ", color='b')
     ax1.plot(times_seconds, np.linalg.norm(positions[:], axis=1)-np.linalg.norm(positions_back[:], axis=1), label="deltar", color='y', linestyle='--')
     ax1.set_title("Difference in position components and radius vs. Time")
     ax1.set_ylabel("Position (km)")
@@ -755,7 +749,7 @@ if __name__ == "__main__":
     #####################################
 
     # Convert to geographic coordinates
-    geographic_orbit_MOD = CoordinateConversion.cartesian_to_geographic_mod(positions, times_seconds)
+    geographic_orbit_MOD = CoordinateConversion.cartesian_to_geographic_mod(positions, times_seconds, start_time_datetime)
 
     # Extract data
     times = [entry[0] for entry in geographic_orbit_MOD]
@@ -769,16 +763,13 @@ if __name__ == "__main__":
     normalized_longitudes = [(lon + 180) % 360 - 180 for lon in longitudes]
 
     # Plotting
-    fig, axs = plt.subplots(2, 1, figsize=(10, 10))
-
-    # Plotting
     fig, ax = plt.subplots(figsize=(10, 6))
 
     # Radial Distance vs. Time
     ax.plot(times, radial_distances, marker='o', markersize=0.5, linewidth=1, color='green', label="Radial Distance")
     ax.set_title("Radial Distance Over Time")
     ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Radial Distance (km)")
+    ax.set_ylabel("Radial Distance (m)")
     ax.grid(True)
     ax.legend()
 
@@ -795,7 +786,6 @@ if __name__ == "__main__":
 
     # Add Earth map features
     ax.stock_img()  # Add a simple Earth map
-    ax.coastlines()  # Add coastlines
     ax.gridlines(draw_labels=True, color="gray", alpha=0.5, linestyle="--")
 
     # Plot ground track

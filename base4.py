@@ -6,39 +6,13 @@ import time
 import matplotlib.pyplot as plt
 from matplotlib.ticker import ScalarFormatter
 
-# Add the parent directory of 'a2' and 'a3' to sys.path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, project_root)
-
 from base2 import orbiter, TimeConversion, CoordinateConversion
 from base3 import propagator
 
-'''
-Assignment A4
-Objectives: 
-This assignment intends to challenge you to implement disturbing forces in your orbit integrator.
-
-Use of libraries: 
-You must not use any library that computes forces, orbital disturbances or celestial body locations.
-
-Plotting for this assignment:
-In all tasks, you are asked to plot radial, inertial longitudinal and latitudinal orbit residuals. These are the epoch-wise signed difference between the spherical coordinates of two orbits in the inertial frame. Do not compute the absolute value of the difference. Subtract the disturbed orbit from the undisturbed orbit.
-This is to be done in the same plot, with at least two different y-axis:
-- one y-axis for the length quantity (radial difference) and
-- another y-axis for the angular quantities (inertial longitudinal and latitudinal differences).
-Optionally, you can add a 3rd axis, where inertial longitude and latitude are plotted separately. This makes particular sense if, for example, your orbit is equatorial (small change in the values of latitude) or polar (small change in the values of the inertial longitude).
-There are numerous online tutorials on how to do this with python, e.g.:
--matplotlib.axes.Axes.twinx
--How to Make a Plot with Two Different Y-axis in Python with Matplotlib?
-Additionally, you must choose a y-axis scale for distance (for radial) and angular (for inertial longitudinal and latitudinal) quantities that allow all lines to be clearly visible in the same plot.
-Pay attention to the issue if unwrapping angular quantities, so that you avoid discontinuities in your plots. If your orbit is polar (and only in this case), you will still get discontinuities at the poles even if you unwrap your angular quantities; this is acceptable, but feel free to devise strategies to eliminate these spikes (and report them in the Code excellence).
-
-Reference frames:
-The intention in all tasks of this assigment is for the integration to be done in the inertial frame. Therefore, all forces need to be converted back to the inertial frame, so that the integration can take place without having to account for the Coriolis and Centrifugal acceleration terms.
-Unlike Earth's gravity, Solar Radiation Pressure (SRP) and Third body perturbations (TBP) depend only on the state of the satellite and some other body that can be expressed in inertial frame. Drag is complicated by the rotation of Earth's atmosphere, but that's a velocity vector that can be easily expressed in the inertial frame.
-With Earth's gravity, there is the need to calculate this disturbances on an Earth co-rotating frame, because the origin of those disturbances are also rotating with the Earth. The J2 coefficient, and all zonal coefficients, are a particular case in Earth's gravity because the effect of longitude is homogeneous. This happens to make it possible for us to immediately express this disturbance in the inertial frame, as was done for in slide entitle "Disturbance caused by Earth's oblateness" of lecture 5.
-For J2,2 and all non-zonal coefficients, longitude matters as much as latitude. For this assignment, you are not tasked to consider non-zonal coefficients, and this issue is irrelevant.
-'''
+"""
+Part 4: orbital disturbances. J2, solar radiation pressure with eclipses, atmospheric drag,
+and the gravity of the Sun and Moon. Everything is integrated in the inertial frame.
+"""
 
 # Read TLEs
 tle_file = "tle.txt"  # Replace with the path to TLE file
@@ -87,7 +61,7 @@ class disturbances:
         self.mu_moon = mu_moon
 
     @staticmethod
-    def j2_acceleration(position, mu=3.986004418e14, R=6371e3, J2=1.083e-3):
+    def j2_acceleration(position, mu=3.986004418e14, R=6378.137e3, J2=1.08263e-3):
         """
         Computes the gravitational disturbance from J2 in the inertial frame.
 
@@ -98,9 +72,9 @@ class disturbances:
         mu : float, optional
             Earth's gravitational parameter (m^3/s^2). Default is 3.986004418e14.
         R : float, optional
-            Earth's mean radius (m). Default is 6371e3.
+            Earth's equatorial radius (m), the one J2 is defined with. Default is 6378.137e3.
         J2 : float, optional
-            Earth's J2 coefficient. Default is 1.083e-3.
+            Earth's J2 coefficient. Default is 1.08263e-3.
 
         Returns
         -------
@@ -175,6 +149,9 @@ class disturbances:
         
         # (26) r_ps = ( e_os · r_earth_sat ) e_os
         dot_prod = np.dot(e_os, r_earth_sat)
+        if dot_prod <= 0:
+            # The satellite is on the day side of the Earth, so it can't be in its shadow
+            return np.inf
         r_ps = dot_prod * e_os
         r_ps_norm = np.linalg.norm(r_ps)
         
@@ -243,14 +220,14 @@ class disturbances:
         sat_pos = np.array(state[:3], dtype=float)
         sun_pos = np.array(sun_position, dtype=float)
 
-        # Vector from satellite to Sun
-        r_vec = sun_pos - sat_pos
+        # Vector from Sun to satellite: sunlight pushes the satellite away from the Sun
+        r_vec = sat_pos - sun_pos
         dist = np.linalg.norm(r_vec)
         if dist < 1e-9:
             # Degenerate: sat and Sun at the same point => no well-defined SRP
             return np.zeros(3, dtype=float)
 
-        # Unit direction from satellite to Sun
+        # Unit direction from Sun to satellite
         e_hat = r_vec / dist
 
         # Compute geometry factor eta
@@ -476,7 +453,8 @@ class ExtendedPropagator(propagator):
         velocities = [state[3:]]  # Include initial velocity
 
         # Perform Euler integration until stop_time is reached
-        while current_time < stop_time:
+        num_steps = int(np.ceil(stop_time / time_step - 1e-6))
+        for i in range(1, num_steps + 1):
             # Now pass the entire 6D state instead of state[:3]
             acceleration = acceleration_function(state)  
             # acceleration should be a 3-element array: [ax, ay, az]
@@ -492,13 +470,13 @@ class ExtendedPropagator(propagator):
             state[1] += state[4] * time_step
             state[2] += state[5] * time_step
             
+            # Increment time
+            current_time = i * time_step
+
             # Store the current state (time, position, velocity)
             times.append(current_time)
             positions.append(state[:3])  # Position: x, y, z
             velocities.append(state[3:])  # Velocity: vx, vy, vz
-            
-            # Increment time
-            current_time += time_step
 
         # Convert lists to numpy arrays for easier manipulation later
         times = np.array(times)
@@ -733,10 +711,10 @@ if __name__ == "__main__":
     ############################################
     # 2) Report initial and final states
     ############################################
-    print("lf_AEX_DragPosIni_NUM_0 =", positions_srp[0])       # initial position [m]
-    print("lf_AEX_DragVelIni_NUM_0 =", velocities_srp[0])      # initial velocity [m/s]
-    print("lf_AEX_DragPosEnd_NUM_0.2 =", positions_srp[-1])   # final position [m]
-    print("lf_AEX_DragVelEnd_NUM_0.2 =", velocities_srp[-1])  # final velocity [m/s]
+    print("lf_AEX_DragPosIni_NUM_0 =", positions_drag[0])       # initial position [m]
+    print("lf_AEX_DragVelIni_NUM_0 =", velocities_drag[0])      # initial velocity [m/s]
+    print("lf_AEX_DragPosEnd_NUM_0.2 =", positions_drag[-1])   # final position [m]
+    print("lf_AEX_DragVelEnd_NUM_0.2 =", velocities_drag[-1])  # final velocity [m/s]
 
     ##############################################################################
     # 3) Plot the Effect of Drag: (Radial, Longitudinal, Latitudinal Differences)
@@ -824,10 +802,10 @@ if __name__ == "__main__":
     ax2.set_ylabel("Radius [m]", color='b')
     ax2.tick_params(axis='y', labelcolor='b')
 
-    # Add velocity plot on a third y-axis
+    # Add latitude plot on a third y-axis
     ax3 = ax1.twinx()
     ax3.spines['right'].set_position(('outward', 60))  # Offset the third axis
-    ax3.plot(times_drag, lat_drag, 'g-.')
+    ax3.plot(times_drag, np.degrees(lat_drag), 'g-.')
     ax3.set_ylabel("Latitude [deg]", color='g')
     ax3.tick_params(axis='y', labelcolor='g')
 
@@ -930,4 +908,4 @@ if __name__ == "__main__":
     plt.legend()
     plt.tight_layout()
     plt.savefig("plots/4/AEX_TBP_AccelerationMagnitude.png", dpi=300, bbox_inches='tight')
-    plt.close()
+    plt.close()
