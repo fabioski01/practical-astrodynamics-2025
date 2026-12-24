@@ -6,10 +6,6 @@ import time
 import matplotlib.pyplot as plt
 from matplotlib.ticker import ScalarFormatter
 
-# Add the parent directory of 'a2' and 'a3' to sys.path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, project_root)
-
 print('loading a2.base orbiter')
 from base2 import orbiter, TimeConversion, CoordinateConversion
 print('loaded a2.base orbiter')
@@ -476,4 +472,4 @@ if __name__ == "__main__":
     plt.savefig("plots/3/AEX_all_GPD_plus_nominal_kepler.png", bbox_inches="tight")
     plt.close()
 
-    print("Plotted ALL GPD lines + nominal orbit Keplerian elements on the same figure.")
+    print("Plotted ALL GPD lines + nominal orbit Keplerian elements on the same figure.")

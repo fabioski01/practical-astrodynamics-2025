@@ -6,18 +6,12 @@ from datetime import datetime
 from sgp4.conveniences import sat_epoch_datetime
 import pytz
 
-'''
-Practical A1 code
-Student number 5943183. Selected digits 183. Chosen active satellite not part of constellation:
-- International Designator:	2024-167B 
-- NORAD Catalog Number: 61183
-- Name: GSAT0226 (GALILEO 31)
-- Source: ESA
-- Launch Date: 2024-09-17
-- Launch Site: AFETR
-- Decay Date:
--Ops Status: + (operational)
-'''
+"""
+Part 1: propagate a satellite with SGP4 and plot its position and velocity.
+
+Satellite: GSAT0226 (Galileo 31), NORAD 61183, international designator 2024-167B,
+launched on 2024-09-17. The orbital elements are in tle.txt.
+"""
 
 def read_tle_from_file(filename_TLE):
     '''    Function that:
@@ -97,22 +91,25 @@ def sgp4_propagator(satellite, start_time, step, end_time):
     start_jd, start_fr = jday(*start_time)
     end_jd, end_fr = jday(*end_time)
 
-    # Generate time steps in Julian date format
-    jd_range = np.arange(start_jd + start_fr, end_jd + end_fr, step / 86400.0)  # Convert seconds to days
+    # Generate the time steps in seconds and only then convert to days. Stepping directly in
+    # Julian dates (~2.5 million days) lets rounding errors build up when the step is small
+    duration = ((end_jd - start_jd) + (end_fr - start_fr)) * 86400.0
+    num_steps = int(np.floor(duration / step + 1e-6))
+    day_fractions = start_fr + np.arange(num_steps + 1) * step / 86400.0
 
     # Propagate the orbit
     positions = []
     velocities = []
     times = []
 
-    for jd in jd_range:
-        e, r, v = satellite.sgp4(jd, 0)  # SGP4 propagation
+    for fr in day_fractions:
+        e, r, v = satellite.sgp4(start_jd, fr)  # SGP4 propagation
         if e == 0:  # Check for successful computation
             positions.append(r)
             velocities.append(v)
-            times.append(jd)
+            times.append(start_jd + fr)
         else:
-            print(f"Propagation error at JD {jd}: Error code {e}")
+            print(f"Propagation error at JD {start_jd + fr}: Error code {e}")
 
     # Convert results to arrays for further analysis
     positions = np.array(positions)  # Shape: (N, 3) for x, y, z

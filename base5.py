@@ -6,43 +6,13 @@ import os
 from datetime import datetime, timezone
 from sgp4.conveniences import sat_epoch_datetime
 import time
-# Add the parent directory of the other assignments to sys.path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, project_root)
-
 from base2 import orbiter
 from base4 import disturbances
 
-'''
-Assignment A5
-Objectives:
-This assignment intends to challenge you to improve your orbit prediction by optimizing the initial state vector, using one of the optimization algorithms discussed in the lecture, so that you get a better orbit fit to the SGP4 orbit. If you wish to use any other optimization algorithm, please say so in Brightspace and state the reasons for your choice. In any case, the algorithm has to be fully developed by you.
-
-Use of libraries:
-You must not use any library that performs any kind of optimization or estimation. 
-
-Special considerations for this assignment:
-This assignment will require that you perform **numerous orbit integrations**. The speed with which you can do this is crucial. With this in mind, choose the parameters that define the time domain, i.e., start, step and stop times, such that each orbit integration:
-  - considers the same `tf` between 0.1 to 2 orbital periods from `ti`,
-  - considers the same `dt` that leads to a time domain with length equal to at least 1e4 for the Euler integrator or 5e2 for RK4 (or other) integrators, 
-  - does not take longer than half a second of [wall-clock time](https://pythonspeed.com/articles/blocking-cpu-or-io/), with smaller execution times preferable, and
-  - produces an integrated orbit with a cumulative global position difference (CGPD) relative to the SGP4 orbit that is larger than 1 km.
-These requirements supersede those specified in the rules.
-
-As suggested in the requirements above, **you are free to make the step/stop time as small as possible**, even less than one orbital revolution. Even if that's OK, try to complete one orbit revolution. This is needed in order to avoid that the search space of the optimization is too flat, i.e., you have something substantial to optimize. As an extreme example you should avoid, if you choose stop time of 1 second (assuming start time of zero) and an integration time step of 0.05 s (which puts you within the requirements above), your orbit will move roughly 7 km, and your 3D position difference will be on the order of centimetres. This will make your analysis unnecessarily difficult.
-
-If you are not able to make the 0.5 seconds benchmark, there may be **unnecessary code in the integration kernel**, i.e., the part of the code that computes $`y_{i+1}`$. Unnecessary code are `if`, `print` and other non-mathematical statements. Avoid saving your new states by appending a onto growing matrix (using `np.append` or `np.column_stack`) but find a way to directly assign to a pre-sized matrix (possibly there are others techniques). Also critically assess which perturbations make sense to include, refer to the last assignment where you quantified their magnitude and effect on the orbit. There is no bonus points for using all or most perturbations, and you are essentially wasting your time, reducing the time domain unnecessarily and overall undermining the objective of this assignment. Spend some time streamlining your integration function, it will pay back later.
-
-So that you have an idea of the **number of orbit integrations** you will be doing, let's take the example of a grid search optimization. With 3 values (which is not a lot) for each one of the 6 unknowns (3 positions and 3 velocities), your search space has a size of 3^6=729 and each optimization run will take roughly 6 minutes (assuming half a second per orbit integration). If you build your grid with 5 values for each unknown, your optimization may take over two hours to finish. It is not a bad idea to adapt the values of the grid manually after each optimization run, or implement a more advanced optimization algorithm.
-
-If you are using the **Euler integrator**, make sure your orbit is not "spiralling outwards" and reduce the step size and end times to avoid this.
-
-You have the option to use **any perturbations** in your orbit integration, or none. Any additional orbit perturbation will slow down your orbit integrations. However, the more perturbations you add, the closer your force model is to SGP4's, and you will be able to get a much lower orbit difference. Try experimenting with different perturbations to find the best balance between speed and accuracy.
-
-You will be asked to compute the CGPD. Recall that the global position difference Upsilon_i^0(pos) is the epoch-wise (subscript "i") magnitude of the position difference vector (superscript "pos"). Please use the RMS over time of these quantities to compute the CGPD $Upsilon^(RMS,pos), as was done for assignment A3.
-
-You will have to compare three orbits: SGP4, integrated and optimized orbits. Make sure **the time domain is common** to all three orbits when you make the comparisons in task [Plot the SGP4, integrated and optimized orbits](#plot-the-sgp4-integrated-and-optimized-orbits) and [Assignment excellence](#assignment-excellence).
-'''
+"""
+Part 5: fit the initial state with gradient descent, so that the integrated orbit
+(central gravity and J2) follows the SGP4 orbit as closely as possible.
+"""
 
 # Read TLEs
 tle_file = "tle.txt"  # Replace with the path to TLE file
@@ -69,7 +39,7 @@ class OrbitOptimizer:
         import time
         start_time = time.time()
         state = np.array(initial_state, dtype=float)
-        num_steps = int(stop_time / time_step)
+        num_steps = int(np.floor(stop_time / time_step + 1e-6)) + 1  # including the initial state
 
         times = np.zeros(num_steps)
         positions = np.zeros((num_steps, 3))
@@ -117,7 +87,7 @@ class OrbitOptimizer:
             import time
             start_time = time.time()
             state = np.array(initial_state, dtype=float)
-            num_steps = int(stop_time / time_step)
+            num_steps = int(np.floor(stop_time / time_step + 1e-6)) + 1  # including the initial state
 
             times = np.zeros(num_steps)
             positions = np.zeros((num_steps, 3))
@@ -182,13 +152,13 @@ class OrbitOptimizer:
             self.update_time_step(time_step)
 
             start_time = time.time()
-            optimized_state, optimized_cgpd, _, _, _ = self.gradient_descent(
+            optimized_state, optimized_cgpd, _, _, avg_iteration_time = self.gradient_descent(
                 learning_rate=learning_rate, max_iterations=max_iterations, grad_tolerance=grad_tolerance, CGPD_tolerance=CGPD_tolerance
             )
             total_cpu_time = time.time() - start_time
 
             total_cpu_times.append(total_cpu_time)
-            avg_iteration_times.append(total_cpu_time / len(self.sgp4_times))
+            avg_iteration_times.append(avg_iteration_time)
             optimized_cgpds.append(optimized_cgpd)
 
         # Plot CPU time and average iteration time vs. time step
@@ -249,7 +219,7 @@ class OrbitOptimizer:
         :param iterated_positions: Array of iterated orbit positions.
         :return: CGPD value in meters.
         """
-        # This is an ugly fix needed for AEX with time step at 70 don't ask why it works for 10, 20, 30, 50.
+        # Both orbits start at the same time, so compare only the steps they share
         min_length = min(len(iterated_positions), len(self.sgp4_positions))
         position_differences = iterated_positions[:min_length] - self.sgp4_positions[:min_length]
         # position_differences = iterated_positions - self.sgp4_positions
@@ -291,11 +261,11 @@ class OrbitOptimizer:
         
         return self.compute_cgpd(iterated_positions)
 
-    def gradient_descent(self, learning_rate=1e-4, max_iterations=1000, grad_tolerance=-5, CGPD_tolerance=3000):
+    def gradient_descent(self, learning_rate=1e-4, max_iterations=1000, grad_tolerance=1e-5, CGPD_tolerance=3000):
         """
         Optimize the initial state vector using gradient descent.
 
-        :param learning_rate: Step size for the gradient descent algorithm.
+        :param learning_rate: Initial step size. It is halved whenever a step would increase the CGPD.
         :param max_iterations: Maximum number of iterations.
         :param grad_tolerance: Convergence tolerance for the gradient norm.
         :param CGPD_tolerance: Convergence tolerance for the CGPD.
@@ -311,25 +281,33 @@ class OrbitOptimizer:
             # print(f"Iteration {iteration + 1}/{max_iterations}...")
             # Compute numerical gradient
             gradient = np.zeros_like(delta_state)
-            epsilon = 1e-8
+            # 1 m for positions. Much smaller steps get lost in the rounding of positions of ~1e7 m
+            epsilon = 1.0
+            # Velocities are scaled so that a unit step moves the orbit about as much as 1 m of position
+            scale = np.array([1, 1, 1, 1/7.7e3, 1/7.7e3, 1/7.7e3])
 
             for i in range(len(delta_state)):
                 delta = np.zeros_like(delta_state)
-                if i < 3:  # For position components
-                    delta[i] = epsilon
-                else:  # For velocity components, this was causing huge issues. The ratio is the magnitude ratio
-                    delta[i] = epsilon / 7.7e3
+                delta[i] = epsilon * scale[i]
 
                 loss_plus = self.objective_function(delta_state + delta)
                 loss_minus = self.objective_function(delta_state - delta)
 
                 gradient[i] = (loss_plus - loss_minus) / (2 * epsilon)
 
-            # Update the state vector
-            delta_state -= learning_rate * gradient
+            # Update the state vector. If the CGPD would increase, halve the learning rate and try again
+            for _ in range(30):
+                new_delta_state = delta_state - learning_rate * gradient * scale
+                current_cgpd = self.objective_function(new_delta_state)
+                if current_cgpd < cgpd_history[-1]:
+                    break
+                learning_rate /= 2
+            else:
+                print(f"No further improvement after {iteration} iterations (CGPD: {cgpd_history[-1]:.6f}).")
+                break
+            delta_state = new_delta_state
 
             # Store the CGPD for plotting
-            current_cgpd = self.objective_function(delta_state)
             cgpd_history.append(current_cgpd)
             
             # Check for convergence
@@ -363,9 +341,9 @@ class OrbitOptimizer:
         :param cgpd_history: List of CGPD values per iteration.
         """
         # This is just for the filename
-        if optimizer.integration_function == optimizer.rk4_integrator:
+        if self.integration_function == self.rk4_integrator:
             integrator_name = 'RK4'
-        elif optimizer.integration_function == optimizer.new_euler_integrator:
+        elif self.integration_function == self.new_euler_integrator:
             integrator_name = 'Euler'
         else:
             integrator_name = 'WrongIntegrator'
@@ -392,9 +370,9 @@ class OrbitOptimizer:
         times_seconds = (times - times[0]) * 86400
 
         # This is just for the filename
-        if optimizer.integration_function == optimizer.rk4_integrator:
+        if self.integration_function == self.rk4_integrator:
             integrator_name = 'RK4'
-        elif optimizer.integration_function == optimizer.new_euler_integrator:
+        elif self.integration_function == self.new_euler_integrator:
             integrator_name = 'Euler'
         else:
             integrator_name = 'WrongIntegrator'
@@ -463,9 +441,9 @@ class OrbitOptimizer:
         times_seconds = (times - times[0]) * 86400
 
         # This is just for the filename
-        if optimizer.integration_function == optimizer.rk4_integrator:
+        if self.integration_function == self.rk4_integrator:
             integrator_name = 'RK4'
-        elif optimizer.integration_function == optimizer.new_euler_integrator:
+        elif self.integration_function == self.new_euler_integrator:
             integrator_name = 'Euler'
         else:
             integrator_name = 'WrongIntegrator'
@@ -535,21 +513,19 @@ class OrbitOptimizer:
 
 
 if __name__ == "__main__":
-    initial_state = np.array([-269144.58750509, 22928582.27670226, -18666902.61861848, -2666.87542421, -1600.58964767, -1942.64588973])  # Initial state of SGP4
-    # initial_state = np.array([-2.69145621e+05,  2.29285817e+07, -1.86669037e+07, -2.66681946e+03, -1.59880431e+03, -1.94406773e+03]) # 1km CGPD
-    # initial_state = np.array([-2.69145569e+05, 2.29285818e+07, -1.86669036e+07, -2.66683223e+03, -1.59911318e+03, -1.94387640e+03]) # 5km CGPD
+    # First state of the SGP4 orbit
+    sgp4_state = np.array([-269144.58750509, 22928582.27670226, -18666902.61861848, -2666.87542421, -1600.58964767, -1942.64588973])
+    # Start from a deliberately wrong state (about 700 m and 0.07 m/s away), to see how well the fit recovers
+    initial_error = np.array([500, -300, 400, 0.05, -0.03, 0.04])
+    initial_state = sgp4_state + initial_error
     print("Initial State:", initial_state)
-    step_size = 10
-    stop_time = stop_time
+    step_size = 60
 
-    # learning_rate = 1e-4      # Custom learning rate
-    max_iterations = 10 # Custom maximum iterations
+    max_iterations = 200 # Custom maximum iterations
     grad_tolerance = 1e-5  # Custom tolerance
-    CGPD_tolerance = 2000 # in m tolerance for CGPD
+    CGPD_tolerance = 100 # in m tolerance for CGPD
 
-    # learning_rates_list = [1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1]
-    # learning_rates_list = [1e-4, 1e-3, 1e-2]
-    learning_rates_list = [1e-3] # Faster
+    learning_rates_list = [100] # Initial learning rate, halved when a step would increase the CGPD
 
     for learning_rate in learning_rates_list:
         # Instantiate the optimizer
@@ -558,8 +534,8 @@ if __name__ == "__main__":
         )
 
         ## SELECT AN INTEGRATOR
-        # optimizer.integration_function = optimizer.new_euler_integrator # Euler starts from 42k of CGPD and takes many iterations, but is fast
-        optimizer.integration_function = optimizer.rk4_integrator # RK4 starts from 10k of CGPD and converges in few iterations (2)
+        # optimizer.integration_function = optimizer.new_euler_integrator
+        optimizer.integration_function = optimizer.rk4_integrator
 
         # Report the CGPD that your cost function returns when delta=0 in meters.
         print("sf_REG_CGPDInt_NUM_1 =", optimizer.objective_function(np.zeros(6)))
@@ -584,4 +560,4 @@ if __name__ == "__main__":
         # Plot the results
         optimizer.plot_orbit_coordinates(integrated_positions, optimized_positions, integrated_velocities, optimized_velocities, learning_rate, max_iterations, grad_tolerance, CGPD_tolerance, step_size)
         optimizer.plot_orbit_magnitudes(integrated_positions, optimized_positions, integrated_velocities, optimized_velocities, learning_rate, max_iterations, grad_tolerance, CGPD_tolerance, step_size)
-        optimizer.plot_convergence(cgpd_history, learning_rate, max_iterations, grad_tolerance, CGPD_tolerance, step_size)
+        optimizer.plot_convergence(cgpd_history, learning_rate, max_iterations, grad_tolerance, CGPD_tolerance, step_size)
